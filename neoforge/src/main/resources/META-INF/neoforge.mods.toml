@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "[11,)"
+loaderVersion = "[12,)"
 license = "MIT"
 issueTrackerURL = "${github_projectUrl}/issues"
 
