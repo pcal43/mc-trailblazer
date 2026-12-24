@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "trailblazer",
+  "version": "${mod_version}",
+  "name": "Trailblazer",
+  "description": "Vanilla-friendly trails",
+  "authors": ["pcal.net"],
+  "contact": {
+    "homepage": "${github_projectUrl}",
+    "sources": "${github_projectUrl}"
+  },
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "net.pcal.trailblazer.fabric.FabricModInitializer"
+    ]
+  },
+  "mixins": [
+    "trailblazer.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${fabric_loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}",
+    "java": ">=${java_version}"
+  }
+}

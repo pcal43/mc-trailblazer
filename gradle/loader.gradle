@@ -1,0 +1,64 @@
+// Compile the shared sources in each loader's mapping and dependency environment.
+def commonMain = project(':common').file('src/main')
+sourceSets.main.java.srcDir new File(commonMain, 'java')
+sourceSets.main.resources.srcDir new File(commonMain, 'resources')
+
+def metadata = [
+    mod_version: project.version,
+    minecraft_version: minecraft_version,
+    java_version: java_version,
+    fabric_loader_version: fabric_loader_version,
+    neoforge_version: neoforge_version,
+    github_projectUrl: github_projectUrl
+]
+
+tasks.named('processResources') {
+    inputs.properties(metadata)
+    filesMatching(metadataFile) {
+        expand(metadata)
+    }
+}
+
+tasks.named('jar') {
+    from(rootProject.file('LICENSE'))
+}
+
+def releaseUrl = "${github_projectUrl}/releases/tag/${mod_version}"
+def artifact = runtimeJar.flatMap { it.archiveFile }
+def fabricBuild = loaderName == 'fabric'
+
+modrinth {
+    token = System.getenv('MODRINTH_TOKEN')
+    projectId = modrinth_projectId
+    versionNumber = mod_version
+    versionName = "${mod_version} (${loaderName})"
+    versionType = 'release'
+    uploadFile = runtimeJar
+    changelog = releaseUrl
+    gameVersions = [minecraft_version]
+    loaders = [loaderName]
+    if (fabricBuild) {
+        dependencies {
+            required.project 'fabric-api'
+        }
+    }
+}
+
+tasks.named('modrinth') {
+    dependsOn(runtimeJar)
+}
+
+tasks.register('publishCurseForge', rootProject.curseForgeTaskType) {
+    apiToken = System.getenv('CURSEFORGE_TOKEN') ?: 'CURSEFORGE_TOKEN NOT_SET'
+    dependsOn(runtimeJar)
+    def mainFile = upload(curseforge_projectId, artifact.get().asFile)
+    mainFile.releaseType = 'release'
+    mainFile.changelog = releaseUrl
+    mainFile.changelogType = 'markdown'
+    mainFile.addGameVersion(minecraft_version)
+    mainFile.addModLoader(fabricBuild ? 'Fabric' : 'NeoForge')
+    mainFile.addEnvironment('Server')
+    if (fabricBuild) {
+        mainFile.addRequirement('fabric-api')
+    }
+}

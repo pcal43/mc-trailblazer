@@ -1,0 +1,29 @@
+plugins {
+    id 'fabric-loom'
+    id 'com.modrinth.minotaur'
+    id 'net.darkhax.curseforgegradle'
+}
+
+base {
+    archivesName = archives_base_name_fabric
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+}
+
+loom {
+    // Remap the shared mixin selectors to Fabric's intermediary namespace with the jar.
+    mixin.useLegacyMixinAp = false
+    runs.configureEach {
+        ideConfigGenerated(true)
+    }
+}
+
+ext.runtimeJar = tasks.named('remapJar')
+ext.loaderName = 'fabric'
+ext.metadataFile = 'fabric.mod.json'
+apply from: rootProject.file('gradle/loader.gradle')

@@ -3,7 +3,6 @@ package net.pcal.trailblazer;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableSet;
 import com.google.gson.Gson;
-import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.MobCategory;
 import net.pcal.trailblazer.TrailblazerRuntimeConfig.Rule;
@@ -23,7 +22,9 @@ import static java.util.Objects.requireNonNull;
 import static net.pcal.trailblazer.TrailblazerService.LOGGER_NAME;
 import static net.pcal.trailblazer.TrailblazerService.LOG_PREFIX;
 
-public class TrailblazerInitializer implements ModInitializer {
+public final class TrailblazerInitializer {
+
+    private TrailblazerInitializer() {}
 
     // ===================================================================================
     // Constants
@@ -37,12 +38,11 @@ public class TrailblazerInitializer implements ModInitializer {
     private static final int DEFAULT_STEP_CACHE_SIZE = 500;
 
     // ===================================================================================
-    // ModInitializer implementation
+    // Initialization
 
-    @Override
-    public void onInitialize() {
+    public static void initialize() {
         try {
-            initialize();
+            loadConfiguration();
         } catch (IOException ioe) {
             throw new RuntimeException(ioe);
         }
@@ -51,7 +51,7 @@ public class TrailblazerInitializer implements ModInitializer {
     // ===================================================================================
     // Private methods
 
-    private void initialize() throws IOException {
+    private static void loadConfiguration() throws IOException {
         final Logger logger = LogManager.getLogger(LOGGER_NAME);
         //
         // Load the default configuration from resources and write it as the -default in the installation

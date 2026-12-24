@@ -1,119 +1,146 @@
 plugins {
-	id 'fabric-loom' version '1.4-SNAPSHOT'
-	id 'maven-publish'
-	id "com.modrinth.minotaur" version "2.+"
-	id "com.matthewprenger.cursegradle" version "1.4.0"
+    id 'idea'
+    id 'fabric-loom' version '1.9.2' apply false
+    id 'net.neoforged.moddev' version '2.0.150' apply false
+    id 'com.modrinth.minotaur' version '2.10.0' apply false
+    id 'net.darkhax.curseforgegradle' version '1.1.25' apply false
 }
 
-sourceCompatibility = JavaVersion.VERSION_17
-targetCompatibility = JavaVersion.VERSION_17
+ext.curseForgeTaskType = net.darkhax.curseforgegradle.TaskPublishCurseForge
 
-archivesBaseName = project.archives_base_name
-version = project.mod_version
-group = project.maven_group
+subprojects {
+    apply plugin: 'idea'
 
-repositories {
-	// Add repositories to retrieve artifacts from in here.
-	// You should only use this when depending on other mods because
-	// Loom adds the essential maven repositories to download Minecraft and libraries from automatically.
-	// See https://docs.gradle.org/current/userguide/declaring_repositories.html
-	// for more information about repositories.
-	maven { url 'https://maven.nucleoid.xyz' }
+    version = mod_version
+    group = maven_group
+
+    plugins.withId('java') {
+        java {
+            toolchain.languageVersion = JavaLanguageVersion.of(java_version as int)
+            withSourcesJar()
+        }
+        tasks.withType(JavaCompile).configureEach {
+            options.release = java_version as int
+            options.encoding = 'UTF-8'
+        }
+    }
 }
 
-
-configurations {
-	// configuration that holds jars to include in the jar
-	extraLibs
+def runCommand = { List<String> command ->
+    def process = new ProcessBuilder(command).directory(rootDir).inheritIO().start()
+    if (process.waitFor() != 0) {
+        throw new GradleException("Command failed: ${command.join(' ')}")
+    }
 }
 
-dependencies {
-	// Fabric & Minecraft
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings loom.officialMojangMappings()
-	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-
-	// JUnit
-	testImplementation "org.junit.jupiter:junit-jupiter-api:5.8.2"
-	testRuntimeOnly "org.junit.jupiter:junit-jupiter-engine:5.8.2"
+def gitOutput = { String... args ->
+    def process = new ProcessBuilder(['git', *args]).directory(rootDir).redirectErrorStream(true).start()
+    def output = process.inputStream.getText('UTF-8').trim()
+    if (process.waitFor() != 0) {
+        throw new GradleException("git ${args.join(' ')} failed: ${output}")
+    }
+    output
 }
 
-
-test {
-	useJUnitPlatform()
+def runGradle = { String... args ->
+    def wrapper = System.getProperty('os.name').startsWith('Windows') ? ['cmd', '/c', 'gradlew.bat'] : ['./gradlew']
+    // The outer release build already holds the default project cache lock.
+    runCommand([*wrapper, *args, '--project-cache-dir', '.gradle/release', '--console=plain'])
 }
 
-processResources {
-	inputs.property "version", project.version
-
-	filesMatching("fabric.mod.json") {
-		expand "version": project.version
-	}
+def versionFile = file('gradle.properties')
+def versionLine = ~/(?m)^mod_version[^\S\r\n]*=[^\S\r\n]*(\S+)[^\S\r\n]*$/
+def readVersion = {
+    def match = versionFile.getText('UTF-8') =~ versionLine
+    if (!match.find()) {
+        throw new GradleException('Missing mod_version in gradle.properties')
+    }
+    match.group(1)
+}
+def writeVersion = { String version ->
+    versionFile.setText(versionFile.getText('UTF-8').replaceFirst(versionLine, "mod_version = ${version}"), 'UTF-8')
 }
 
-sourceSets.test {
-	resources.srcDirs = ["src/test/resources"]
+def steps = [:]
+def releaseStep = { String name, String description, Closure action ->
+    def previous = steps ? steps.values().last() : null
+    steps[name] = tasks.register(name) {
+        group = 'release'
+        it.description = description
+        if (previous != null) {
+            mustRunAfter(previous)
+        }
+        doLast(action)
+    }
 }
 
-tasks.withType(JavaCompile).configureEach {
-	// Minecraft 1.18 (1.18-pre2) upwards uses Java 17.
-	it.options.release = 17
+releaseStep('validateRelease', 'Checks release credentials, branch, and working tree') {
+    ['CURSEFORGE_TOKEN', 'MODRINTH_TOKEN'].each {
+        if (!System.getenv(it)) {
+            throw new GradleException("Set ${it} before releasing")
+        }
+    }
+    if (gitOutput('branch', '--show-current') != 'main' || gitOutput('status', '--porcelain')) {
+        throw new GradleException('Release from a clean working tree on main')
+    }
 }
 
-java {
-	// Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
-	// if it is present.
-	// If you remove this line, sources will not be generated.
-	withSourcesJar()
+releaseStep('prepareReleaseVersion', 'Stamps the release version') {
+    def prerelease = readVersion()
+    if (!prerelease.endsWith('-prerelease')) {
+        throw new GradleException("Expected a prerelease version, got ${prerelease}")
+    }
+    writeVersion(prerelease.substring(0, prerelease.length() - '-prerelease'.length()))
 }
 
-jar {
-	from("LICENSE") {
-		rename { "${it}_${project.archivesBaseName}"}
-	}
-//	from {
-//		configurations.include.collect { it.isDirectory() ? it : zipTree(it) }
-	//}
+releaseStep('commitReleaseVersion', 'Commits the release version') {
+    runCommand(['git', 'commit', '-m', "*** Release ${readVersion()} ***".toString(), '--', 'gradle.properties'])
 }
 
-
-// https://github.com/modrinth/minotaur
-modrinth {
-	token = System.getenv("MODRINTH_TOKEN")
-	projectId = "trailblazer"
-	versionNumber = project.mod_version
-	versionType = "release"
-	uploadFile = remapJar
-	changelog = "<p><a href='https://github.com/pcal43/trailblazer/releases/tag/${project.mod_version}'>https://github.com/pcal43/trailblazer/releases/tag/${project.mod_version}</a></p>"
-	gameVersions = ["${project.minecraft_version}"]
-	loaders = ["fabric"]
-	dependencies {
-		required.project "fabric-api"
-	}
+releaseStep('buildReleaseJars', 'Builds both loader jars using the version in gradle.properties') {
+    runGradle(':fabric:build', ':neoforge:build')
 }
 
-
-curseforge {
-	apiKey = System.getenv("CURSEFORGE_TOKEN") ?: 'CURSEFORGE_TOKEN NOT_SET'
-
-	project {
-		id = "621491"
-		releaseType = "release"
-		changelog = "https://github.com/pcal43/trailblazer/releases/tag/${project.mod_version}"
-		changelogType = "markdown"
-		mod_version = project.mod_version
-		addGameVersion ((String) project.minecraft_version)
-		addGameVersion "Fabric"
-		mainArtifact(remapJar)
-
-		afterEvaluate {
-			uploadTask.dependsOn("remapJar")
-		}
-	}
-
-	options {
-		forgeGradleIntegration = false
-	}
+releaseStep('publishGitHub', 'Pushes the release commit and creates the GitHub release') {
+    def version = readVersion()
+    def jars = [
+        file("fabric/build/libs/${archives_base_name_fabric}-${version}.jar"),
+        file("neoforge/build/libs/${archives_base_name_neoforge}-${version}.jar")
+    ]
+    jars.each {
+        if (!it.isFile()) {
+            throw new GradleException("Missing release jar: ${it}")
+        }
+    }
+    runCommand(['git', 'push'])
+    runCommand(['gh', 'release', 'create', '--target', gitOutput('rev-parse', 'HEAD'),
+                '--title', version, '--generate-notes', version, *jars.collect { it.absolutePath }])
 }
 
+releaseStep('publishCurseForge', 'Publishes both loader jars to CurseForge') {
+    runGradle(':fabric:publishCurseForge', ':neoforge:publishCurseForge')
+}
+
+releaseStep('publishModrinth', 'Publishes both loader jars to Modrinth') {
+    runGradle(':fabric:modrinth', ':neoforge:modrinth')
+}
+
+releaseStep('bumpVersion', 'Increments the patch version for the next prerelease') {
+    def version = readVersion()
+    def match = version =~ /^(\d+\.\d+\.)(\d+)(\+.+)$/
+    if (!match.matches() || version.endsWith('-prerelease')) {
+        throw new GradleException("Expected a release version, got ${version}")
+    }
+    writeVersion("${match.group(1)}${(match.group(2) as int) + 1}${match.group(3)}-prerelease")
+}
+
+releaseStep('commitVersionBump', 'Commits and pushes the next prerelease version') {
+    runCommand(['git', 'commit', '-m', "Prepare for next version ${readVersion()}".toString(), '--', 'gradle.properties'])
+    runCommand(['git', 'push'])
+}
+
+tasks.register('release') {
+    group = 'release'
+    description = 'Releases both loader jars and starts the next prerelease'
+    dependsOn(steps.values())
+}

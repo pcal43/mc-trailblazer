@@ -1,0 +1,32 @@
+plugins {
+    id 'net.neoforged.moddev'
+    id 'com.modrinth.minotaur'
+    id 'net.darkhax.curseforgegradle'
+}
+
+base {
+    archivesName = archives_base_name_neoforge
+}
+
+neoForge {
+    version = neoforge_version
+    runs {
+        client {
+            client()
+        }
+        server {
+            server()
+            programArgument '--nogui'
+        }
+    }
+    mods {
+        trailblazer {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+ext.runtimeJar = tasks.named('jar')
+ext.loaderName = 'neoforge'
+ext.metadataFile = 'META-INF/mods.toml'
+apply from: rootProject.file('gradle/loader.gradle')

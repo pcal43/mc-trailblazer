@@ -4,7 +4,7 @@
 ![](https://github.com/pcal43/trailblazer/blob/main/etc/trailblazer-movie.gif?raw=true)
 
 
-Trailblazer is a Fabric minecraft mod that changes blocks as they are walked on by players and mobs.
+Trailblazer is a mod for Minecraft 1.20.4 that changes blocks as players and mobs walk on them. It supports Fabric and NeoForge. Install the jar for your loader on the server, or in your client for singleplayer. The Fabric jar requires Fabric API.
 
 By default, the mod enables two trailblazing effects:
 
@@ -25,8 +25,14 @@ By default, the mod enables two trailblazing effects:
 
 To configure the mod, follow the instructions in the default config file:
 
-https://github.com/pcal43/trailblazer/blob/main/src/main/resources/trailblazer-default.json5
+[Default configuration](common/src/main/resources/trailblazer-default.json5)
 
+
+## Building
+
+Install a Java 17 JDK. The project selects it for the Gradle daemon even if your shell defaults to a newer Java version. Install a Java 21 JDK as well for NeoForge's build tools. Both mods target Java 17.
+
+Run `just run-fabric` to launch the Fabric development client, or `just jar` to build both loader jars. The jars are written to `fabric/build/libs` and `neoforge/build/libs`.
 
 ## Legal
 

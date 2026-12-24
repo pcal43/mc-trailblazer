@@ -1,0 +1,29 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "MIT"
+issueTrackerURL = "${github_projectUrl}/issues"
+
+[[mods]]
+modId = "trailblazer"
+version = "${mod_version}"
+displayName = "Trailblazer"
+displayURL = "${github_projectUrl}"
+authors = "pcal.net"
+description = "Vanilla-friendly trails"
+
+[[mixins]]
+config = "trailblazer.mixins.json"
+
+[[dependencies.trailblazer]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.trailblazer]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version}]"
+ordering = "NONE"
+side = "BOTH"
