@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom-remap'
+    id 'net.fabricmc.fabric-loom'
     id 'com.modrinth.minotaur'
     id 'net.darkhax.curseforgegradle'
 }
@@ -10,9 +10,8 @@ base {
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+    implementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
 }
 
 loom {
@@ -23,7 +22,7 @@ loom {
     }
 }
 
-ext.runtimeJar = tasks.named('remapJar')
+ext.runtimeJar = tasks.named('jar')
 ext.loaderName = 'fabric'
 ext.metadataFile = 'fabric.mod.json'
 apply from: rootProject.file('gradle/loader.gradle')
