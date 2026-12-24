@@ -3,15 +3,16 @@ package net.pcal.trailblazer;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.math.DoubleMath;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -150,36 +151,31 @@ public class TrailblazerService {
     /**
      * Return info for the boots the player is wearing.
      */
-    private static Set getBootInfo(Entity entity) {
-        for (ItemStack armor : entity.getArmorSlots()) {
+    private static Set<ResourceLocation> getBootInfo(Entity entity) {
+        if (!(entity instanceof LivingEntity livingEntity)) return BAREFOOT;
+        for (ItemStack armor : livingEntity.getArmorSlots()) {
             final Set<ResourceLocation> bootInfo = getBootInfo(armor);
             if (bootInfo != null) return bootInfo;
         }
         return BAREFOOT;
     }
 
-        /**
-         * Return info about the footwear in the given stack, or null if it isn't footwear.
-         */
+    /**
+     * Return info about the footwear in the given stack, or null if it isn't footwear.
+     */
     private static Set<ResourceLocation> getBootInfo(ItemStack stack) {
         if (!(stack.getItem() instanceof final ArmorItem armor)) return null;
         if (armor.getEquipmentSlot() != EquipmentSlot.FEET) return null;
         final ResourceLocation bootId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        final ListTag enchants = stack.getEnchantmentTags();
-        if (enchants == null || enchants.isEmpty()) {
-            return ImmutableSet.of(bootId);
-        } else {
-            final Set<ResourceLocation> bootInfo = new HashSet<>();
-            bootInfo.add(bootId);
-            for (final Tag enchant : enchants) {
-                if (enchant instanceof final CompoundTag compound) {
-                    final String id = requireNonNull(compound.getString("id"));
-                    // final int lvl = compound.getInt("lvl"); TODO someday?
-                    bootInfo.add(new ResourceLocation(id));
-                }
-            }
-            return bootInfo;
+        final ItemEnchantments enchantments = stack.getEnchantments();
+        if (enchantments.isEmpty()) return ImmutableSet.of(bootId);
+
+        final Set<ResourceLocation> bootInfo = new HashSet<>();
+        bootInfo.add(bootId);
+        for (final Holder<Enchantment> enchantment : enchantments.keySet()) {
+            enchantment.unwrapKey().ifPresent(key -> bootInfo.add(key.location()));
         }
+        return bootInfo;
     }
 
     private void triggerRule(Rule rule, Level world, BlockPos pos, Block block) {

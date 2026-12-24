@@ -28,5 +28,5 @@ neoForge {
 
 ext.runtimeJar = tasks.named('jar')
 ext.loaderName = 'neoforge'
-ext.metadataFile = 'META-INF/mods.toml'
+ext.metadataFile = 'META-INF/neoforge.mods.toml'
 apply from: rootProject.file('gradle/loader.gradle')
