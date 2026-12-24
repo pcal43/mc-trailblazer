@@ -4,13 +4,14 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.math.DoubleMath;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
@@ -114,7 +115,7 @@ public class TrailblazerService {
         final Level world = entity.level();
         final BlockState state = world.getBlockState(pos);
         final Block block = state.getBlock();
-        final ResourceLocation blockId = BuiltInRegistries.BLOCK.getKey(block);
+        final Identifier blockId = BuiltInRegistries.BLOCK.getKey(block);
 
         // Get the rules that might apply to that block.  This just lets us avoid processing
         // rules if they don't apply to the block (which is most of the time).
@@ -123,7 +124,7 @@ public class TrailblazerService {
 
         logger.debug(() -> "checking " + blockId);
 
-        final Set<ResourceLocation> bootInfo = getBootInfo(entity);
+        final Set<Identifier> bootInfo = getBootInfo(entity);
         for (Rule rule : blockRules) {
             if (!blockId.equals(rule.blockId())) continue;
             if (!entityRuleSet.contains(rule)) continue;
@@ -138,42 +139,38 @@ public class TrailblazerService {
         }
     }
 
-    private static boolean matchesAny(Set<ResourceLocation> bootInfo, List<Set<ResourceLocation>> setList) {
-        for (final Set<ResourceLocation> set : setList) {
+    private static boolean matchesAny(Set<Identifier> bootInfo, List<Set<Identifier>> setList) {
+        for (final Set<Identifier> set : setList) {
             if (bootInfo.containsAll(set)) return true;
         }
         return false;
     }
 
 
-    private static final Set<ResourceLocation> BAREFOOT = ImmutableSet.of(new ResourceLocation("minecraft:none"));
+    private static final Set<Identifier> BAREFOOT = ImmutableSet.of(Identifier.fromNamespaceAndPath("minecraft", "none"));
 
     /**
      * Return info for the boots the player is wearing.
      */
-    private static Set<ResourceLocation> getBootInfo(Entity entity) {
+    private static Set<Identifier> getBootInfo(Entity entity) {
         if (!(entity instanceof LivingEntity livingEntity)) return BAREFOOT;
-        for (ItemStack armor : livingEntity.getArmorSlots()) {
-            final Set<ResourceLocation> bootInfo = getBootInfo(armor);
-            if (bootInfo != null) return bootInfo;
-        }
-        return BAREFOOT;
+        return getBootInfo(livingEntity.getItemBySlot(EquipmentSlot.FEET));
     }
 
     /**
      * Return info about the footwear in the given stack, or null if it isn't footwear.
      */
-    private static Set<ResourceLocation> getBootInfo(ItemStack stack) {
-        if (!(stack.getItem() instanceof final ArmorItem armor)) return null;
-        if (armor.getEquipmentSlot() != EquipmentSlot.FEET) return null;
-        final ResourceLocation bootId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+    private static Set<Identifier> getBootInfo(ItemStack stack) {
+        final Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+        if (equippable == null || equippable.slot() != EquipmentSlot.FEET) return BAREFOOT;
+        final Identifier bootId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         final ItemEnchantments enchantments = stack.getEnchantments();
         if (enchantments.isEmpty()) return ImmutableSet.of(bootId);
 
-        final Set<ResourceLocation> bootInfo = new HashSet<>();
+        final Set<Identifier> bootInfo = new HashSet<>();
         bootInfo.add(bootId);
         for (final Holder<Enchantment> enchantment : enchantments.keySet()) {
-            enchantment.unwrapKey().ifPresent(key -> bootInfo.add(key.location()));
+            enchantment.unwrapKey().ifPresent(key -> bootInfo.add(key.identifier()));
         }
         return bootInfo;
     }
@@ -197,8 +194,8 @@ public class TrailblazerService {
         }
         if (blockStepCount >= rule.stepCount()) {
             logger.debug(() -> "changed! " + block + " " + bh);
-            final ResourceLocation nextId = rule.nextId();
-            world.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.get(nextId).defaultBlockState());
+            final Identifier nextId = rule.nextId();
+            world.setBlockAndUpdate(pos, BuiltInRegistries.BLOCK.getValue(nextId).defaultBlockState());
             if (bh != null) this.stepCounts.remove(pos);
         } else {
             if (bh == null) {

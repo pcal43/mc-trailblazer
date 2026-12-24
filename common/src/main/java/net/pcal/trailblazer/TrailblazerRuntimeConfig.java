@@ -3,7 +3,7 @@ package net.pcal.trailblazer;
 import com.google.common.collect.*;
 import java.util.*;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MobCategory;
 
@@ -16,8 +16,8 @@ import static java.util.Objects.requireNonNull;
 class TrailblazerRuntimeConfig {
 
     private final List<Rule> rules;
-    private final ListMultimap<ResourceLocation, Rule> rulesPerBlock = ArrayListMultimap.create();
-    private final SetMultimap<ResourceLocation, Rule> rulesPerEntity = HashMultimap.create();
+    private final ListMultimap<Identifier, Rule> rulesPerBlock = ArrayListMultimap.create();
+    private final SetMultimap<Identifier, Rule> rulesPerEntity = HashMultimap.create();
     private final SetMultimap<MobCategory, Rule> rulesPerSpawnGroup = HashMultimap.create();
     private final int stepCacheSize;
 
@@ -35,12 +35,12 @@ class TrailblazerRuntimeConfig {
         return this.stepCacheSize;
     }
 
-    List<Rule> getRuleListForBlock(ResourceLocation blockId) {
+    List<Rule> getRuleListForBlock(Identifier blockId) {
         return this.rulesPerBlock.get(blockId);
     }
 
     Set<Rule> getRulesForEntity(Entity entity) {
-        final ResourceLocation entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        final Identifier entityId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         if (this.rulesPerSpawnGroup.isEmpty()) {
             return this.rulesPerEntity.get(entityId);
         } else {
@@ -57,26 +57,26 @@ class TrailblazerRuntimeConfig {
 
     record Rule(
             String name,
-            ResourceLocation blockId,
-            ResourceLocation nextId,
+            Identifier blockId,
+            Identifier nextId,
             int stepCount,
             int timeoutTicks,
-            Set<ResourceLocation> entityIds,
+            Set<Identifier> entityIds,
             Set<MobCategory> spawnGroups,
-            List<Set<ResourceLocation>> skipIfBoots,
-            List<Set<ResourceLocation>> onlyIfBoots
+            List<Set<Identifier>> skipIfBoots,
+            List<Set<Identifier>> onlyIfBoots
     ) {
 
         Rule(
                 String name,
-                ResourceLocation blockId,
-                ResourceLocation nextId,
+                Identifier blockId,
+                Identifier nextId,
                 int stepCount,
                 int timeoutTicks,
-                Set<ResourceLocation> entityIds,
+                Set<Identifier> entityIds,
                 Set<MobCategory> spawnGroups,
-                List<Set<ResourceLocation>> skipIfBoots,
-                List<Set<ResourceLocation>> onlyIfBoots) {
+                List<Set<Identifier>> skipIfBoots,
+                List<Set<Identifier>> onlyIfBoots) {
             this.name = name != null ? name : "unnamed";
             this.blockId = requireNonNull(blockId);
             this.nextId = requireNonNull(nextId);

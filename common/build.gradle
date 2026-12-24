@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom'
+    id 'net.fabricmc.fabric-loom-remap'
 }
 
 base {
@@ -9,7 +9,7 @@ base {
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
     mappings loom.officialMojangMappings()
-    compileOnly 'net.fabricmc:sponge-mixin:0.13.3+mixin.0.8.5'
+    compileOnly 'net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7'
 }
 
 loom {
